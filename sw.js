@@ -1,4 +1,4 @@
-const CACHE = 'pabaek-manager-v2.0.0';
+const CACHE = 'pabaek-manager-v2.0.1';
 const PREFIX = 'pabaek-manager-';
 const SHELL = ['./', './index.html', './tokens.css', './manifest.webmanifest', './icon.svg'];
 
