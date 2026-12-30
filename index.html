@@ -208,13 +208,13 @@ main.cards{grid-template-columns:repeat(auto-fill,minmax(370px,1fr))}
     <p id="aerr" class="aerr" hidden></p>
     <div id="gbtn"></div>
     <button class="quiet" id="aretry" data-a="reauth" hidden>다시 불러오기</button>
-    <span class="dim" style="font-size:12px">v2.0.1 · 6시간 세션 유지</span>
+    <span class="dim" style="font-size:12px">v2.1.0 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
   </div>
 </div>
 <input id="upin" type="file" multiple accept="image/*" hidden>
 <script>
 {
-const APP_VER = 'v2.0.1';
+const APP_VER = 'v2.1.0';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyN5yyJeVd6tz8jeIwTMQprZ4X0m_3q4sCnjsV_9hn86N4PVLZLo7pjWnpAHCV-xh-n/exec';
 const STORE_PREFIX = 'pabaek-manager:';
 const AUTH_KEY = STORE_PREFIX + 'auth';
@@ -227,14 +227,16 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + 
 let pending = 0;
 
 function readAuth() {
+  try { sessionStorage.removeItem(AUTH_KEY); } catch (e) {}
   try {
-    const o = JSON.parse(sessionStorage.getItem(AUTH_KEY) || 'null');
-    if (o && o.token && Number(o.exp || 0) > Date.now() + 15000) return o;
+    const o = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+    if (o && o.token) return o;
   } catch (e) {}
   return null;
 }
 function saveAuth(o) {
-  try { if (o) sessionStorage.setItem(AUTH_KEY, JSON.stringify(o)); else sessionStorage.removeItem(AUTH_KEY); } catch (e) {}
+  try { sessionStorage.removeItem(AUTH_KEY); } catch (e) {}
+  try { if (o && o.token) localStorage.setItem(AUTH_KEY, JSON.stringify({ token: o.token, email: o.email || '' })); else localStorage.removeItem(AUTH_KEY); } catch (e) {}
 }
 
 async function sha256Hex(str) {
@@ -741,6 +743,14 @@ const KIND = { '메일': ['mail', '메일 주소', 'name@example.com'], '카톡'
 function drawSheet() {
   $('sheet').hidden = !cur;
   if (!cur) { $('sheet').innerHTML = ''; return; }
+  if (cur.logout) {
+    const auth = readAuth();
+    $('sheet').innerHTML = '<div role="dialog" aria-label="로그아웃"><div class="row" style="gap:12px"><div class="grow"><h2>로그아웃</h2><div class="dim">' + esc((auth && auth.email) || '') + '</div></div><button class="icon quiet" data-a="close" aria-label="닫기">' + I.close + '</button></div>' +
+      '<p class="note">폰·PC·맥북은 각자 최대 10대까지 30일 자동 연장돼요. 분실했거나 공용 기기에서 로그인했을 때만 전체 로그아웃을 쓰세요.</p>' +
+      '<button class="big" data-a="logoutone">이 기기만 로그아웃</button>' +
+      '<button class="big main" data-a="logoutall">모든 기기에서 로그아웃</button></div>';
+    return;
+  }
   if (cur.fix) return drawFix(any(cur.id));
   if (cur.model) return drawModel(cur.model);
   const r = row(cur.id), [k, label, ph] = KIND[cur.way], missing = r.who.filter((m) => !person(m)[k]);
@@ -841,12 +851,22 @@ async function uploadTo(id, rawFiles) {
 const A = {
   reauth: () => initAuthBtn(),
   doupdate: () => applyUpdate(),
-  logout: async () => {
+  logout: () => { cur = { logout: true }; $('toast').hidden = true; drawSheet(); },
+  logoutone: async () => {
+    cur = null; drawSheet();
     const auth = readAuth();
     saveAuth(null);
     if (auth && auth.token) { try { await apiPost({ action: 'authLogout', token: auth.token }); } catch (e) {} }
     D = null;
-    showAuth('로그아웃했어요.');
+    showAuth('이 기기에서 로그아웃했어요.');
+  },
+  logoutall: async () => {
+    cur = null; drawSheet();
+    const auth = readAuth();
+    saveAuth(null);
+    if (auth && auth.token) { try { await apiPost({ action: 'authLogoutAll', token: auth.token }); } catch (e) {} }
+    D = null;
+    showAuth('모든 기기에서 로그아웃했어요.');
   },
   tab: (b) => { tab = b.dataset.k; if (tab === 'add' && !busy) made = null; draw(); $('list').scrollTop = 0; },
   filter: (b) => { filter = b.dataset.k; draw(); },
