@@ -1,0 +1,19 @@
+{
+  "id": "/pabaek-manager/",
+  "name": "파백 관리",
+  "short_name": "파백 관리",
+  "description": "파백 촬영·보정·전달·리턴 관리",
+  "start_url": "/pabaek-manager/",
+  "scope": "/pabaek-manager/",
+  "display": "standalone",
+  "background_color": "#f4f3fa",
+  "theme_color": "#5a54c9",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
