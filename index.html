@@ -212,13 +212,13 @@ main.cards{grid-template-columns:repeat(auto-fill,minmax(370px,1fr))}
     <p id="aerr" class="aerr" hidden></p>
     <div id="gbtn"></div>
     <button class="quiet" id="aretry" data-a="reauth" hidden>다시 불러오기</button>
-    <span class="dim" style="font-size:12px">v2.1.5 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
+    <span class="dim" style="font-size:12px">v2.1.6 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
   </div>
 </div>
 <input id="upin" type="file" multiple accept="image/*" hidden>
 <script>
 {
-const APP_VER = 'v2.1.5';
+const APP_VER = 'v2.1.6';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyN5yyJeVd6tz8jeIwTMQprZ4X0m_3q4sCnjsV_9hn86N4PVLZLo7pjWnpAHCV-xh-n/exec';
 const STORE_PREFIX = 'pabaek-manager:';
 const AUTH_KEY = STORE_PREFIX + 'auth';
@@ -414,6 +414,7 @@ function derive(r, since, today) {
 }
 /*end*/
 const kstDay = (add) => new Date(Date.now() + 9 * 36e5 + add * 864e5).toISOString().slice(0, 10);
+const kstDate = (iso) => (iso ? new Date(new Date(iso).getTime() + 9 * 36e5).toISOString().slice(0, 10) : '');
 const ageDays = (r) => (r.d ? Math.max(0, Math.floor((new Date((D && D.today || kstDay(0)) + 'T00:00:00+09:00') - new Date(r.d + 'T00:00:00+09:00')) / 864e5)) : 0);
 const fixUp = (d) => { d.prio = Array.isArray(d.prio) ? d.prio : []; d.rows.concat(d.hist).forEach((r) => derive(r, d.since, d.today)); return d; };
 
@@ -424,7 +425,7 @@ const ackVisible = (r) => r.rc === 'ack' && (r.rcAt ? days(r.rcAt) < RET_ACK_KEE
 const lists = () => ({
   edit: D.rows.filter((r) => r.show && !r.skip),
   send: D.rows.filter((r) => r.send && !r.skip).sort((a, b) => (a.up < b.up ? -1 : 1)),
-  ret: D.rows.filter((r) => !r.skip && !r.own && !r.old && r.gone && !r.ret).sort((a, b) => (a.gone < b.gone ? 1 : -1)),
+  ret: D.rows.filter((r) => !r.skip && !r.old && r.st === 0 && r.gone && !r.ret).sort((a, b) => (a.gone < b.gone ? 1 : -1)),
   x: D.cands.length + D.noX.length,
 });
 
@@ -455,7 +456,8 @@ function draw() {
     '<button class="side" data-a="logout">' + I.out + '로그아웃</button>' +
     '<span class="side ver">' + esc(APP_VER + (auth && auth.email ? ' · ' + auth.email.split('@')[0] : '')) + '</span>';
   const who = (r, sub, withDt) => (withDt ? dtTag(r.d) : '') + av(r.m) + '<div class="grow"><div class="name" title="' + esc(mcTitle(r.m, r.c)) + '">' + esc(r.m) + (r.star ? I.star : '') + (r.c ? '<span class="ch"> - ' + esc(r.c) + '</span>' : '') + '</div>' + (sub ? '<div class="dim" title="' + esc(sub) + '">' + esc(sub) + '</div>' : '');
-  const evSub = (r) => evName(r) + (r.ed ? ' · 보정본 ' + r.ed + '장' : '');
+  const ownSent = (r) => (r.own && r.sent ? '메일 보냄 ' + dtShort(kstDate(r.sent)) : '');
+  const evSub = (r) => [evName(r), r.ed ? '보정본 ' + r.ed + '장' : '', ownSent(r)].filter(Boolean).join(' · ');
   let h = '';
   if (tab === 'edit') {
     head('남은 보정', n.edit, D.at + ' 업데이트 · 보정본 끌어다 놓기', '<div class="seg">' +
@@ -464,7 +466,7 @@ function draw() {
     const prioL = vis.filter((r) => r.prio > 0).sort((a, b) => a.prio - b.prio);
     const rest = vis.filter((r) => !(r.prio > 0));
     const byAge = (a, b) => (a.d !== b.d ? (a.d < b.d ? 1 : -1) : (b.star - a.star) || (a.m < b.m ? -1 : 1));
-    const rowHtml = (r, prefix, btns, attrs, withEv) => '<div class="item" data-drop="' + esc(r.id) + '"' + (attrs || '') + '><div class="row">' + (prefix || '') + who(r, withEv === false ? (r.ed ? '보정본 ' + r.ed + '장' : '') : evSub(r), withEv !== false) + '</div><div class="acts">' + btns + '</div></div>' + upRow(r) + '</div>';
+    const rowHtml = (r, prefix, btns, attrs, withEv) => '<div class="item" data-drop="' + esc(r.id) + '"' + (attrs || '') + '><div class="row">' + (prefix || '') + who(r, withEv === false ? [r.ed ? '보정본 ' + r.ed + '장' : '', ownSent(r)].filter(Boolean).join(' · ') : evSub(r), withEv !== false) + '</div><div class="acts">' + btns + '</div></div>' + upRow(r) + '</div>';
     if (prioL.length) {
       const canDrag = prioL.length > 1;
       h += '<section class="card pack prio"><div class="cap"><b>보정 우선순위 <em>' + prioL.length + '</em></b><small>' + (canDrag ? '드래그로 순서를 바꿀 수 있어요 · ' : '') + '다른 기준과 상관없이 차례대로 최우선 보정해요</small></div>' +
@@ -509,11 +511,11 @@ function draw() {
     h = h ? '<section class="card tiles">' + h + '</section>' : empty('모두 보냈어요', '보정본을 올리면 여기에 나와요');
   }
   if (tab === 'ret') {
-    head('리턴', retNeed.length ? retNeed.length : '', '보낸 지 3주 지난 건만 확인하면 돼요 · 메일·드라이브 리턴은 자동 반영');
+    head('리턴', retNeed.length ? retNeed.length : '', '보낸 지 3주 지난 건만 확인 · 행사 리턴은 자동 반영, 개인촬영은 수동 받음');
     const retAsk = L.ret.filter((r) => r.rc === 'ask');
     const retWait = L.ret.filter((r) => !retOver(r) && r.rc !== 'ask');
     const retAck = L.ret.filter((r) => retOver(r) && ackVisible(r));
-    const retRow = (r, btns) => '<div class="item"><div class="row">' + who(r, evName(r) + ' · 보낸 지 ' + days(r.gone) + '일', true) + '</div><div class="acts">' + btns + '</div></div></div>';
+    const retRow = (r, btns) => '<div class="item"><div class="row">' + who(r, evName(r) + (r.own ? ' · 개인촬영' : '') + ' · 보낸 지 ' + days(r.gone) + '일', true) + '</div><div class="acts">' + btns + '</div></div></div>';
     const skipBtn = (r) => '<button class="quiet" data-a="rskip" data-id="' + esc(r.id) + '">통계 제외</button>';
     const contactLink = (r) => {
       const p = person(r.who[0]);
