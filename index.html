@@ -212,13 +212,13 @@ main.cards{grid-template-columns:repeat(auto-fill,minmax(370px,1fr))}
     <p id="aerr" class="aerr" hidden></p>
     <div id="gbtn"></div>
     <button class="quiet" id="aretry" data-a="reauth" hidden>다시 불러오기</button>
-    <span class="dim" style="font-size:12px">v2.1.3 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
+    <span class="dim" style="font-size:12px">v2.1.4 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
   </div>
 </div>
 <input id="upin" type="file" multiple accept="image/*" hidden>
 <script>
 {
-const APP_VER = 'v2.1.3';
+const APP_VER = 'v2.1.4';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyN5yyJeVd6tz8jeIwTMQprZ4X0m_3q4sCnjsV_9hn86N4PVLZLo7pjWnpAHCV-xh-n/exec';
 const STORE_PREFIX = 'pabaek-manager:';
 const AUTH_KEY = STORE_PREFIX + 'auth';
@@ -785,13 +785,13 @@ function drawSheet() {
   const r = row(cur.id), [k, label, ph] = KIND[cur.way], missing = r.who.filter((m) => !person(m)[k]);
   let go = '';
   if (cur.way === '메일') go = cur.draft ? '<p class="note">' + esc(cur.draft) + ' 앞으로 초안을 만들었어요. ' + (D.owner ? esc(D.owner) + ' ' : '') + 'Gmail 임시보관함에서 보내면 다음 새로고침 때 빠져요.</p><a class="btn big main" href="' + esc(gmailUrl()) + '">파오리 Gmail 임시보관함 열기</a>'
-    : '<button class="big main" data-a="draft"' + (missing.length || cur.wait ? ' disabled' : '') + '>' + (cur.wait ? '만드는 중' : '메일 초안 만들기') + '</button>';
+    : '<button class="big main" data-a="draft"' + (missing.length || cur.wait ? ' disabled' : '') + '>' + (cur.wait ? '만드는 중' : cur.withLink ? '메일 초안 만들기' : '메일 초안 만들기 (드라이브 폴더 첨부)') + '</button>';
   else go = '<button class="big main" data-a="copy">메시지 복사</button>' + r.who.filter((m) => person(m)[k]).map((m) => '<a class="btn big" data-a="copygo" href="' + esc(k === 'x' ? xUrl(person(m).x) : person(m).kakao) + '">복사하고 ' + esc(m) + (k === 'x' ? ' X 열기' : ' 오픈카톡 열기') + '</a>').join('');
   $('sheet').innerHTML = '<div role="dialog" aria-label="사진 보내기"><div class="row" style="gap:12px">' + av(r.m) + '<div class="grow"><h2>' + esc(mcTitle(r.m, r.c)) + '</h2><div class="dim">' + esc((r.d ? dtShort(r.d) + ' · ' : '') + evName(r)) + '</div></div><button class="icon quiet" data-a="close" aria-label="닫기">' + I.close + '</button></div>' +
     '<div class="seg">' + Object.keys(KIND).map((w) => '<button data-a="way" data-k="' + w + '" aria-pressed="' + (w === cur.way) + '">' + w + '</button>').join('') + '</div>' +
     r.who.filter((m) => person(m).x && k !== 'x').map((m) => '<a class="dim" href="' + xUrl(person(m).x) + '">' + esc(m) + ' X 프로필에서 전달 방식 확인</a>').join('') +
     missing.map((m, i) => '<div><label class="name" for="c' + i + '">' + esc(m) + ' ' + label + '</label><div class="row" style="margin-top:6px"><input class="grow" id="c' + i + '" placeholder="' + ph + '" autocapitalize="off" autocomplete="off"><button data-a="contact" data-m="' + esc(m) + '" data-k="c' + i + '">저장</button></div>' + (k === 'x' ? '<a class="dim" href="' + esc(findUrl(m)) + '">X에서 찾기</a>' : '') + '</div>').join('') +
-    '<div class="row"><label class="name grow" for="msg">보낼 메시지</label>' + (cur.way === '메일' ? '<button class="quiet" style="min-height:32px;padding:0 10px;font-size:13px" data-a="msglink">' + (cur.withLink ? '링크 빼기 (드라이브 첨부용)' : '링크 맨 앞에 넣기') + '</button>' : '') + '</div><textarea id="msg" rows="6">' + esc(cur.msg) + '</textarea>' + go +
+    '<div class="row"><label class="name grow" for="msg">보낼 메시지</label>' + (cur.way === '메일' ? '<button class="quiet" style="min-height:32px;padding:0 10px;font-size:13px" data-a="msglink">' + (cur.withLink ? '드라이브 첨부 카드로 바꾸기' : '링크 주소 텍스트로 넣기') + '</button>' : '') + '</div><textarea id="msg" rows="6">' + esc(cur.msg) + '</textarea>' + go +
     (r.own ? '' : '<button class="big quiet" data-a="wip">선행본·일부만 올렸어요 (보정 계속)</button>') + '<button class="big" data-a="sent">' + (isOpen(r) ? '다 보냈어요 (완료)' : '보냈어요') + '</button></div>';
 }
 
