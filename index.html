@@ -212,13 +212,13 @@ main.cards{grid-template-columns:repeat(auto-fill,minmax(370px,1fr))}
     <p id="aerr" class="aerr" hidden></p>
     <div id="gbtn"></div>
     <button class="quiet" id="aretry" data-a="reauth" hidden>다시 불러오기</button>
-    <span class="dim" style="font-size:12px">v2.1.4 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
+    <span class="dim" style="font-size:12px">v2.1.5 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
   </div>
 </div>
 <input id="upin" type="file" multiple accept="image/*" hidden>
 <script>
 {
-const APP_VER = 'v2.1.4';
+const APP_VER = 'v2.1.5';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyN5yyJeVd6tz8jeIwTMQprZ4X0m_3q4sCnjsV_9hn86N4PVLZLo7pjWnpAHCV-xh-n/exec';
 const STORE_PREFIX = 'pabaek-manager:';
 const AUTH_KEY = STORE_PREFIX + 'auth';
@@ -429,7 +429,7 @@ const lists = () => ({
 });
 
 function head(title, num, sub, extra, btn) {
-  $('head').innerHTML = '<div class="row"><h1 class="grow">' + title + (num === '' ? '' : ' <em>' + num + '명</em>') + '</h1>' + (btn || '') + '<button class="icon" data-a="refresh" title="빠른 보정본 확인 (2~3초)" aria-label="빠른 보정본 확인"' + (busy ? ' disabled' : '') + '>' + I.re + '</button></div><p>' + esc(busy ? '확인 중이에요…' : sub) + '</p>' + (extra || '');
+  $('head').innerHTML = '<div class="row"><h1 class="grow">' + title + (num === '' ? '' : ' <em>' + num + '명</em>') + '</h1>' + (btn || '') + '<button class="icon" data-a="refresh" title="빠른 확인 (보정본 · 보낸 메일, 2~3초)" aria-label="빠른 확인"' + (busy ? ' disabled' : '') + '>' + I.re + '</button></div><p>' + esc(busy ? '확인 중이에요…' : sub) + '</p>' + (extra || '');
 }
 
 const isOpen = (r) => r.own || r.fix === 'wip';
@@ -784,7 +784,7 @@ function drawSheet() {
   if (cur.model) return drawModel(cur.model);
   const r = row(cur.id), [k, label, ph] = KIND[cur.way], missing = r.who.filter((m) => !person(m)[k]);
   let go = '';
-  if (cur.way === '메일') go = cur.draft ? '<p class="note">' + esc(cur.draft) + ' 앞으로 초안을 만들었어요. ' + (D.owner ? esc(D.owner) + ' ' : '') + 'Gmail 임시보관함에서 보내면 다음 새로고침 때 빠져요.</p><a class="btn big main" href="' + esc(gmailUrl()) + '">파오리 Gmail 임시보관함 열기</a>'
+  if (cur.way === '메일') go = cur.draft ? '<p class="note">' + esc(cur.draft) + ' 앞으로 초안을 만들었어요. ' + (D.owner ? esc(D.owner) + ' ' : '') + 'Gmail 임시보관함에서 보낸 뒤 오른쪽 위 ↻를 누르면 바로 빠져요.</p><a class="btn big main" href="' + esc(gmailUrl()) + '">파오리 Gmail 임시보관함 열기</a>'
     : '<button class="big main" data-a="draft"' + (missing.length || cur.wait ? ' disabled' : '') + '>' + (cur.wait ? '만드는 중' : cur.withLink ? '메일 초안 만들기' : '메일 초안 만들기 (드라이브 폴더 첨부)') + '</button>';
   else go = '<button class="big main" data-a="copy">메시지 복사</button>' + r.who.filter((m) => person(m)[k]).map((m) => '<a class="btn big" data-a="copygo" href="' + esc(k === 'x' ? xUrl(person(m).x) : person(m).kakao) + '">복사하고 ' + esc(m) + (k === 'x' ? ' X 열기' : ' 오픈카톡 열기') + '</a>').join('');
   $('sheet').innerHTML = '<div role="dialog" aria-label="사진 보내기"><div class="row" style="gap:12px">' + av(r.m) + '<div class="grow"><h2>' + esc(mcTitle(r.m, r.c)) + '</h2><div class="dim">' + esc((r.d ? dtShort(r.d) + ' · ' : '') + evName(r)) + '</div></div><button class="icon quiet" data-a="close" aria-label="닫기">' + I.close + '</button></div>' +
@@ -937,14 +937,17 @@ const A = {
   undo: () => { const f = undoFn; undoFn = null; if (f) f(); },
   refresh: () => {
     if (busy) return;
-    busy = true; if (!typing()) draw(); toast('보정본 변동을 빠르게 확인 중이에요…');
+    busy = true; if (!typing()) draw(); toast('보정본과 보낸 메일을 빠르게 확인 중이에요…');
     call('webQuickSync').then((res) => {
       busy = false;
       take(res.data);
       const s = res.sync || {};
+      const parts = [];
+      if (s.changed) parts.push('보정본 ' + s.changed + '건');
+      if (s.sentChanged) parts.push('보낸 메일 ' + s.sentChanged + '건');
       if (s.busy) toast('지금 전체 새로고침이 돌고 있어요. 잠시 뒤 다시 눌러 주세요.');
-      else if (s.hasNewFolders) toast((s.changed ? s.changed + '건 반영 · ' : '') + '새 촬영 폴더가 감지됐어요', () => A.fullrefresh(), '전체 새로고침');
-      else if (s.changed) toast('보정본 ' + s.changed + '건 바로 반영했어요 (' + (s.at || res.data.at) + ')');
+      else if (s.hasNewFolders) toast((parts.length ? parts.join(' · ') + ' 반영 · ' : '') + '새 촬영 폴더가 감지됐어요', () => A.fullrefresh(), '전체 새로고침');
+      else if (parts.length) toast(parts.join(' · ') + ' 바로 반영했어요 (' + (s.at || res.data.at) + ')');
       else toast('빠른 확인 완료 · 변동 없음 (' + (s.at || res.data.at) + ')');
     }, (e) => { busy = false; if (!typing()) draw(); fail(e); });
   },
