@@ -97,6 +97,10 @@ nav [data-k=send] i{background:var(--rose);color:var(--card)}
 .pack .ev{min-height:48px;padding:10px 14px}
 .pack .ev b{font-size:16px}
 .pack .ev em{font-style:normal;color:var(--pri);margin-left:4px}
+.evsub{display:flex;align-items:center;gap:8px;padding:7px 14px;background:var(--bg);border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+.evsub b{color:var(--ink);font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evsub small{margin-left:auto;font-weight:600;color:var(--pri);font-size:13px;flex:none}
+.evsub+.item{border-top:1px solid var(--line)}
 .rk{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:99px;background:var(--pri);color:var(--onpri);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;flex:none}
 .grip{display:inline-flex;align-items:center;color:var(--dim);opacity:.6;cursor:grab;touch-action:none;padding:4px 0;flex:none}
 .grip svg{width:16px;height:16px}
@@ -208,13 +212,13 @@ main.cards{grid-template-columns:repeat(auto-fill,minmax(370px,1fr))}
     <p id="aerr" class="aerr" hidden></p>
     <div id="gbtn"></div>
     <button class="quiet" id="aretry" data-a="reauth" hidden>다시 불러오기</button>
-    <span class="dim" style="font-size:12px">v2.1.0 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
+    <span class="dim" style="font-size:12px">v2.1.1 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
   </div>
 </div>
 <input id="upin" type="file" multiple accept="image/*" hidden>
 <script>
 {
-const APP_VER = 'v2.1.0';
+const APP_VER = 'v2.1.1';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyN5yyJeVd6tz8jeIwTMQprZ4X0m_3q4sCnjsV_9hn86N4PVLZLo7pjWnpAHCV-xh-n/exec';
 const STORE_PREFIX = 'pabaek-manager:';
 const AUTH_KEY = STORE_PREFIX + 'auth';
@@ -459,7 +463,7 @@ function draw() {
     const prioL = vis.filter((r) => r.prio > 0).sort((a, b) => a.prio - b.prio);
     const rest = vis.filter((r) => !(r.prio > 0));
     const byAge = (a, b) => (a.d !== b.d ? (a.d < b.d ? 1 : -1) : (b.star - a.star) || (a.m < b.m ? -1 : 1));
-    const rowHtml = (r, prefix, btns, attrs) => '<div class="item" data-drop="' + esc(r.id) + '"' + (attrs || '') + '><div class="row">' + (prefix || '') + who(r, evSub(r), true) + '</div><div class="acts">' + btns + '</div></div>' + upRow(r) + '</div>';
+    const rowHtml = (r, prefix, btns, attrs, withEv) => '<div class="item" data-drop="' + esc(r.id) + '"' + (attrs || '') + '><div class="row">' + (prefix || '') + who(r, withEv === false ? (r.ed ? '보정본 ' + r.ed + '장' : '') : evSub(r), withEv !== false) + '</div><div class="acts">' + btns + '</div></div>' + upRow(r) + '</div>';
     if (prioL.length) {
       const canDrag = prioL.length > 1;
       h += '<section class="card pack prio"><div class="cap"><b>보정 우선순위 <em>' + prioL.length + '</em></b><small>' + (canDrag ? '드래그로 순서를 바꿀 수 있어요 · ' : '') + '다른 기준과 상관없이 차례대로 최우선 보정해요</small></div>' +
@@ -471,10 +475,24 @@ function draw() {
     const sec = (key, title, note, list, red) => {
       if (!list.length) return '';
       const isClosed = !!closed['sec:' + key];
-      return '<section class="card pack"><button class="ev" data-a="fold" data-k="sec:' + key + '" aria-expanded="' + !isClosed + '"><span class="grow"><b>' + title + '<em>' + list.length + '</em></b><small>' + note + '</small></span>' + (red ? '<span class="chip red">30일+</span>' : '') + I.fold + '</button>' +
-        (isClosed ? '' : list.sort(byAge).map((r) => rowHtml(r, '',
-          '<button data-a="padd" data-id="' + esc(r.id) + '">우선</button>' + upBtn(r) + '<a class="btn icon quiet" href="' + esc(r.url) + '" aria-label="' + esc(r.m) + ' 폴더 열기">' + I.folder + '</a>' +
-          (isOpen(r) ? sendDone(r) : '') + fixQ(r))).join('')) + '</section>';
+      let body = '';
+      if (!isClosed) {
+        const groups = {};
+        list.forEach((r) => {
+          const gk = (r.d || '') + '|' + (r.ev || '');
+          (groups[gk] = groups[gk] || { d: r.d || '', ev: r.ev || '', rows: [] }).rows.push(r);
+        });
+        body = Object.values(groups)
+          .sort((a, b) => (a.d !== b.d ? (a.d < b.d ? 1 : -1) : a.ev.localeCompare(b.ev, 'ko')))
+          .map((g) => {
+            const items = g.rows.sort((a, b) => (b.star - a.star) || a.m.localeCompare(b.m, 'ko'));
+            return '<div class="evsub">' + dtTag(g.d) + '<b>' + esc(evName(items[0])) + '</b><small>' + items.length + '명</small></div>' +
+              items.map((r) => rowHtml(r, '',
+                '<button data-a="padd" data-id="' + esc(r.id) + '">우선</button>' + upBtn(r) + '<a class="btn icon quiet" href="' + esc(r.url) + '" aria-label="' + esc(r.m) + ' 폴더 열기">' + I.folder + '</a>' +
+                (isOpen(r) ? sendDone(r) : '') + fixQ(r), '', false)).join('');
+          }).join('');
+      }
+      return '<section class="card pack"><button class="ev" data-a="fold" data-k="sec:' + key + '" aria-expanded="' + !isClosed + '"><span class="grow"><b>' + title + '<em>' + list.length + '</em></b><small>' + note + '</small></span>' + (red ? '<span class="chip red">30일+</span>' : '') + I.fold + '</button>' + body + '</section>';
     };
     h += sec('w1', '1주 이내', '찍은 지 1주일 안 된 촬영이에요', rest.filter((r) => ageDays(r) < 7), false);
     h += sec('w2', '1~2주', '찍은 지 1~2주 된 촬영이에요', rest.filter((r) => { const d = ageDays(r); return d >= 7 && d < 14; }), false);
