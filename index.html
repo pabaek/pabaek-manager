@@ -212,13 +212,13 @@ main.cards{grid-template-columns:repeat(auto-fill,minmax(370px,1fr))}
     <p id="aerr" class="aerr" hidden></p>
     <div id="gbtn"></div>
     <button class="quiet" id="aretry" data-a="reauth" hidden>다시 불러오기</button>
-    <span class="dim" style="font-size:12px">v2.1.1 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
+    <span class="dim" style="font-size:12px">v2.1.2 · 30일 자동 연장 (최대 10대 기기 동시 유지)</span>
   </div>
 </div>
 <input id="upin" type="file" multiple accept="image/*" hidden>
 <script>
 {
-const APP_VER = 'v2.1.1';
+const APP_VER = 'v2.1.2';
 const API_URL = 'https://script.google.com/macros/s/AKfycbyN5yyJeVd6tz8jeIwTMQprZ4X0m_3q4sCnjsV_9hn86N4PVLZLo7pjWnpAHCV-xh-n/exec';
 const STORE_PREFIX = 'pabaek-manager:';
 const AUTH_KEY = STORE_PREFIX + 'auth';
@@ -757,6 +757,16 @@ const any = (id) => row(id) || D.hist.find((r) => r.id === id);
 const row = (id) => D.rows.find((r) => r.id === id);
 function wayOf(r) { const w = person(r.who[0]).way; return ['메일', '카톡', 'DM'].includes(w) ? w : person(r.who[0]).mail ? '메일' : 'DM'; }
 const KIND = { '메일': ['mail', '메일 주소', 'name@example.com'], '카톡': ['kakao', '오픈카톡 링크', 'https://open.kakao.com/o/...'], 'DM': ['x', 'X 아이디', '@아이디 또는 프로필 링크'] };
+const isPhone = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (window.matchMedia && window.matchMedia('(max-width:759px) and (pointer:coarse)').matches);
+function buildMsg(r, withLink) {
+  const url = folderOf(r);
+  const body = String(r.msg || '')
+    .split(/\r?\n/)
+    .filter((ln) => { const s = ln.trim(); return s !== url && !/^https:\/\/drive\.google\.com\/drive\/folders\//.test(s); })
+    .join('\n')
+    .replace(/^\n+|\n+$/g, '');
+  return withLink && url ? url + '\n\n' + body : body;
+}
 
 function drawSheet() {
   $('sheet').hidden = !cur;
@@ -780,7 +790,7 @@ function drawSheet() {
     '<div class="seg">' + Object.keys(KIND).map((w) => '<button data-a="way" data-k="' + w + '" aria-pressed="' + (w === cur.way) + '">' + w + '</button>').join('') + '</div>' +
     r.who.filter((m) => person(m).x && k !== 'x').map((m) => '<a class="dim" href="' + xUrl(person(m).x) + '">' + esc(m) + ' X 프로필에서 전달 방식 확인</a>').join('') +
     missing.map((m, i) => '<div><label class="name" for="c' + i + '">' + esc(m) + ' ' + label + '</label><div class="row" style="margin-top:6px"><input class="grow" id="c' + i + '" placeholder="' + ph + '" autocapitalize="off" autocomplete="off"><button data-a="contact" data-m="' + esc(m) + '" data-k="c' + i + '">저장</button></div>' + (k === 'x' ? '<a class="dim" href="' + esc(findUrl(m)) + '">X에서 찾기</a>' : '') + '</div>').join('') +
-    '<label class="name" for="msg">보낼 메시지</label><textarea id="msg" rows="6">' + esc(cur.msg) + '</textarea>' + go +
+    '<div class="row"><label class="name grow" for="msg">보낼 메시지</label>' + (cur.way === '메일' ? '<button class="quiet" style="min-height:32px;padding:0 10px;font-size:13px" data-a="msglink">' + (cur.withLink ? '링크 빼기 (드라이브 첨부용)' : '링크 맨 앞에 넣기') + '</button>' : '') + '</div><textarea id="msg" rows="6">' + esc(cur.msg) + '</textarea>' + go +
     (r.own ? '' : '<button class="big quiet" data-a="wip">선행본·일부만 올렸어요 (보정 계속)</button>') + '<button class="big" data-a="sent">' + (isOpen(r) ? '다 보냈어요 (완료)' : '보냈어요') + '</button></div>';
 }
 
@@ -972,9 +982,16 @@ const A = {
   no: (b) => { const m = b.dataset.m, id = b.dataset.k, c = D.cands, n = D.noX, one = c.find((x) => x.m === m), left = one.ids.filter((x) => x !== id);
     act(() => { D.cands = left.length ? c.map((x) => (x === one ? { ...one, ids: left } : x)) : c.filter((x) => x !== one); if (!left.length) D.noX = [{ m: m, info: one.info }, ...n]; }, () => { D.cands = c; D.noX = n; }, ['webXNo', m, id, left, true], '@' + id + ' 후보에서 뺐어요', ['webXNo', m, id, one.ids, false]); },
   savex: (b) => { const m = b.dataset.m; b.disabled = true; call('webContact', m, 'x', $(b.dataset.k).value).then((v) => { person(m).x = v; dropPerson(m); draw(); toast(m + ' @' + v + ' 저장했어요'); }, (e) => { b.disabled = false; fail(e); }); },
-  open: (b) => { const r = row(b.dataset.id); cur = { id: r.id, way: wayOf(r), msg: r.msg, draft: '' }; $('toast').hidden = true; drawSheet(); },
+  open: (b) => { const r = row(b.dataset.id), w = wayOf(r), wl = w !== '메일' || isPhone(); cur = { id: r.id, way: w, withLink: wl, msg: buildMsg(r, wl), edited: false, draft: '' }; $('toast').hidden = true; drawSheet(); },
   close: () => { cur = null; drawSheet(); },
-  way: (b) => { cur.way = b.dataset.k; drawSheet(); },
+  way: (b) => { cur.way = b.dataset.k; if (!cur.edited) { cur.withLink = cur.way !== '메일' || isPhone(); cur.msg = buildMsg(row(cur.id), cur.withLink); } drawSheet(); },
+  msglink: () => {
+    const r = row(cur.id), url = folderOf(r);
+    cur.withLink = !cur.withLink;
+    const cleaned = String(cur.msg || '').split(/\r?\n/).filter((ln) => { const s = ln.trim(); return s !== url && !/^https:\/\/drive\.google\.com\/drive\/folders\//.test(s); }).join('\n').replace(/^\n+|\n+$/g, '');
+    cur.msg = cur.withLink && url ? url + '\n\n' + cleaned : cleaned;
+    drawSheet();
+  },
   contact: (b) => { const m = b.dataset.m, k = KIND[cur.way][0]; b.disabled = true; call('webContact', m, k, $(b.dataset.k).value).then((v) => { person(m)[k] = v; if (k === 'x') dropPerson(m); draw(); drawSheet(); toast('저장했어요'); }, (e) => { b.disabled = false; fail(e); }); },
   draft: () => { const c = cur; c.wait = true; drawSheet(); call('webDraft', c.id, c.msg).then((to) => { c.draft = to; c.wait = false; drawSheet(); }, (e) => { c.wait = false; drawSheet(); fail(e); }); },
   copy: copy, copygo: copy,
@@ -1085,7 +1102,7 @@ $('sheet').addEventListener('mousedown', (e) => { if (e.target.id === 'sheet') A
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b); });
 document.addEventListener('input', (e) => {
   const t = e.target, s = t.dataset.s;
-  if (t.id === 'msg' && cur) cur.msg = t.value;
+  if (t.id === 'msg' && cur) { cur.msg = t.value; cur.edited = true; }
   if (t.id === 'q') { q = t.value; $('list').innerHTML = drawModels(); }
   if (!s) return;
   if (s === 'date' || s === 'event') S[s] = t.value;
